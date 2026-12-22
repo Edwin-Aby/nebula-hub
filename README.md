@@ -4,6 +4,10 @@
 
 Built as a Claude Code mod (function hooks). Runs fully on your machine: no network calls, no telemetry, no API keys.
 
+![The four Nebula Hub themes in dark and light mode](assets/themes.png)
+
+<sub>The real background art of each theme, rendered from the mod's own SVG scenes and shown at rest. In the app they drift slowly, with your messages and Mission Control on top.</sub>
+
 ---
 
 ## Install

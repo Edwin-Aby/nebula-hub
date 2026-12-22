@@ -115,18 +115,18 @@ const OCEAN_SCENE = svg(
 
 const MATRIX_SCENE = svg(
   `<defs>
-<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#22c55e" stroke-opacity="0.06" stroke-width="1"/></pattern>
-<linearGradient id="rain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity="0"/><stop offset="1" stop-color="#4ade80" stop-opacity="0.45"/></linearGradient>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#22c55e" stroke-opacity="0.09" stroke-width="1"/></pattern>
+<linearGradient id="rain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c55e" stop-opacity="0"/><stop offset="1" stop-color="#4ade80" stop-opacity="0.65"/></linearGradient>
 </defs>
 <rect width="1600" height="1000" fill="#030805"/>
 <rect width="1600" height="1000" fill="url(#grid)"/>
 <g fill="url(#rain)">
-<rect class="r r1" x="120" y="-300" width="2" height="260"/>
-<rect class="r r2" x="380" y="-300" width="2" height="200"/>
-<rect class="r r3" x="610" y="-300" width="2" height="300"/>
-<rect class="r r4" x="930" y="-300" width="2" height="220"/>
-<rect class="r r5" x="1180" y="-300" width="2" height="280"/>
-<rect class="r r6" x="1460" y="-300" width="2" height="240"/>
+<rect class="r r1" x="120" y="120" width="3" height="260"/>
+<rect class="r r2" x="380" y="520" width="3" height="200"/>
+<rect class="r r3" x="610" y="260" width="3" height="300"/>
+<rect class="r r4" x="930" y="680" width="3" height="220"/>
+<rect class="r r5" x="1180" y="90" width="3" height="280"/>
+<rect class="r r6" x="1460" y="420" width="3" height="240"/>
 </g>`,
   `.r { opacity: 0.8; animation: fall 18s linear infinite; }
 .r2 { animation-duration: 23s; animation-delay: 4s; }
@@ -134,7 +134,7 @@ const MATRIX_SCENE = svg(
 .r4 { animation-duration: 21s; animation-delay: 2s; }
 .r5 { animation-duration: 25s; animation-delay: 12s; }
 .r6 { animation-duration: 19s; animation-delay: 7s; }
-@keyframes fall { from { transform: translateY(0px); } to { transform: translateY(1600px); } }`,
+@keyframes fall { from { transform: translateY(-1100px); } to { transform: translateY(1100px); } }`,
 )
 
 export const THEMES: Record<string, Spec> = {

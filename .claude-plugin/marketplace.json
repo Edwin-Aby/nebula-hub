@@ -1,0 +1,6 @@
+{
+  "name": "nebula-hub",
+  "description": "Nebula Hub: themes, cursor glow and a Mission Control pane for Claude Code.",
+  "owner": { "name": "Edwin Aby", "url": "https://github.com/Edwin-Aby" },
+  "plugins": [{ "name": "nebula-hub", "source": "./" }]
+}

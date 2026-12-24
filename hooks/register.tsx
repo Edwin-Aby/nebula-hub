@@ -169,9 +169,7 @@ export const register: Register = (on, options) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    const at = await $.clock.now()
-    await update($, stats, s => ({ ...s, prompts: s.prompts + 1, turnStartedAt: at }))
-    await update($, now, () => at)
+    await update($, stats, s => ({ ...s, prompts: s.prompts + 1 }))
     return next(e)
   })
 
@@ -185,19 +183,27 @@ export const register: Register = (on, options) => {
       edits: s.edits + (isWrite ? 1 : 0),
       files: isWrite ? [file, ...s.files.filter(f => f !== file)].slice(0, 8) : s.files,
     }))
-    if (e.tool === 'TodoWrite' || e.tool.endsWith('__update_plan')) {
+    // Only the main conversation's task list: a subagent's own list must not replace it.
+    if (args.agentId === undefined && (e.tool === 'TodoWrite' || e.tool.endsWith('__update_plan'))) {
       await update($, plan, p => nextPlan(p, args))
     }
     return next(e)
   })
 
+  // Turn timing and the long-turn toast follow the main conversation only:
+  // these events also fire for every subagent's own turns.
   let editsAtTurnStart = 0
   on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    const at = await $.clock.now()
     editsAtTurnStart = (await read($, stats)).edits
+    await update($, stats, s => ({ ...s, turnStartedAt: at }))
+    await update($, now, () => at)
     return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
     const at = await $.clock.now()
     const s = await read($, stats)
     const sec = s.turnStartedAt > 0 ? Math.round((at - s.turnStartedAt) / 1000) : null

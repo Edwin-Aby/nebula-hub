@@ -1,6 +1,6 @@
 {
   "name": "nebula-hub",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Themes with animated backgrounds and a cursor glow, plus a Mission Control pane: quick actions, Claude's live checklist, your tasks, project status and git at a glance.",
   "author": { "name": "Edwin Aby", "url": "https://github.com/Edwin-Aby" },
   "homepage": "https://github.com/Edwin-Aby/nebula-hub",

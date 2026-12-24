@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import { isBlocked, nextPlan, parseGit, parseProjects } from '../hooks/data'
@@ -106,5 +106,55 @@ test('the Projects tile reads the file the statusFile option names', { options: 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(asked.some(p => p.replace(/\\/g, '/').endsWith('/work/docs/STATUS.md'))).toBe(true)
   expect(await ui.find({ type: 'Text', text: /1 waiting on you/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// Stubs for tests that drive time with the mock clock (so no clock stubs here).
+const stubWithoutClock = (on: Parameters<TestBody>[1]) => {
+  const toasts: string[] = []
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.toast', (_, e) => (toasts.push(String(e.text)), { value: undefined }) as never)
+  on('theme.set', () => ({ value: { isDrawn: true as const, requestId: 'test' } }))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('fs.read', () => { throw new Error('no status file') })
+  on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
+  on('turn.complete', () => ({ text: '' }) as never)
+  on('tool.call', () => ({ result: {} }) as never)
+  return toasts
+}
+
+test('a subagent finishing does not count as the end of the turn', { timeoutMs: 30000 }, async ($, on) => {
+  const time = mock.clock(on, { now: 1_700_000_000_000 })
+  const toasts = stubWithoutClock(on)
+  const turn = ($ as any).turn
+  const done = (more: object) => ({ turnId: 't1', answer: '', durationMs: 1, isError: false, reason: 'answer', isAborted: false, ...more })
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+
+  await turn.start({ turnId: 't1', text: 'build it' })
+  await time.advance(90_000)
+  await turn.complete(done({ turnId: 'h1', agentId: 'helper' })) // the subagent ends
+  expect(toasts.filter(t => t.includes('Claude finished'))).toEqual([])
+
+  await turn.complete(done({})) // the main turn ends
+  expect(toasts.filter(t => t.includes('Claude finished'))).toEqual(['✓ Claude finished, took 1m 30s'])
+})
+
+test("a subagent's task list does not replace Claude's checklist", { timeoutMs: 30000 }, async ($, on) => {
+  mock.clock(on, { now: 1_700_000_000_000 })
+  stubWithoutClock(on)
+  const callTool = $.tool.call as unknown as (input: Record<string, unknown>) => Promise<unknown>
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+
+  await callTool({ tool: 'TodoWrite', todos: [{ content: 'Main step', status: 'in_progress' }] })
+  await callTool({ tool: 'TodoWrite', agentId: 'helper', todos: [{ content: 'Helper step', status: 'pending' }] }).catch(() => undefined)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /Main step/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Helper step/ })).toBeUndefined()
   await ui.unmount()
 })

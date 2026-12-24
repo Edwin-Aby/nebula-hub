@@ -131,7 +131,7 @@ export const register: Register = (on, options) => {
     }
     for (const c of [
       { name: 'hub', description: 'Open the Mission Control pane' },
-      { name: 'look', description: `Switch theme: ${CHOICES.map(c => c.id).join(', ')}`, argumentHint: '[name]' },
+      { name: 'nebula', description: `Switch theme: ${CHOICES.map(c => c.id).join(', ')}`, argumentHint: '[name]' },
       { name: 'task', description: 'Add a task to My tasks', argumentHint: '<text>' },
     ]) {
       try {
@@ -152,11 +152,11 @@ export const register: Register = (on, options) => {
     return { text: 'Mission Control opened.' }
   })
 
-  on('command.run', { command: 'look' }, async ($, e) => {
+  on('command.run', { command: 'nebula' }, async ($, e) => {
     const pick = CHOICES.find(c => c.id === e.args.trim().toLowerCase())
     if (pick === undefined) {
       const list = CHOICES.map(c => `${c.emoji} ${c.id}`).join('   ')
-      return { text: `Themes: ${list}\nUse /look <name>, or pick one at the top of Mission Control.` }
+      return { text: `Themes: ${list}\nUse /nebula <name>, or pick one at the top of Mission Control.` }
     }
     await applyTheme($, pick.id)
     return { text: `${pick.emoji} ${pick.label} theme on.` }
@@ -216,7 +216,8 @@ export const register: Register = (on, options) => {
 
   // ── Backdrop: the look's moving scene, with a cursor glow on top ──
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
-    if (e.surface !== 'desktop' && e.surface !== 'mobile') {
+    // Only for this mod's own look; another mod's theme draws its own backdrop.
+    if (e.props.plugin !== 'nebula-hub' || (e.surface !== 'desktop' && e.surface !== 'mobile')) {
       return next(e)
     }
     const t = THEMES[await read($, themeId)]

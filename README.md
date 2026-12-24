@@ -41,7 +41,7 @@ claude plugin install nebula-hub --marketplace Edwin-Aby/nebula-hub
 | 🌊 | **Ocean** | Deep teal water with gentle layered waves |
 | 🟩 | **Matrix** | Green-on-black grid with soft falling light (dark only) |
 
-Each theme has its own palette (light and dark), message bubbles and background. Pick one at the top of Mission Control or with `/look <name>`. Your choice is remembered.
+Each theme has its own palette (light and dark), message bubbles and background. Pick one at the top of Mission Control or with `/nebula <name>`. Your choice is remembered.
 
 **Cursor glow:** a soft light follows your mouse across the background, and a click sends out one gentle ring. It is skipped automatically when your system asks for reduced motion.
 
@@ -69,7 +69,7 @@ Opens beside the chat on start (or with `/hub`):
 | Command | Does |
 |---|---|
 | `/hub` | Open Mission Control (and bring back a hidden band) |
-| `/look [name]` | Switch theme: `default`, `nebula`, `sunset`, `ocean`, `matrix`. No name lists them |
+| `/nebula [name]` | Switch theme: `default`, `nebula`, `sunset`, `ocean`, `matrix`. No name lists them |
 | `/task <text>` | Add a task to My tasks |
 
 ---

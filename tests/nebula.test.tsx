@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { isBlocked, nextPlan, parseGit, parseProjects } from '../hooks/data'
+import { continueText, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
 
 describe('parsers', () => {
   test('reads the Active table of PROJECT_STATUS.md', async () => {
@@ -41,6 +41,15 @@ describe('parsers', () => {
 })
 
 
+const USAGE = {
+  startedAt: 0, context: { window: 200_000, percent: 42 },
+  rateLimits: [{ kind: 'five_hour', percentUsed: 80, resetsAt: new Date(1_700_000_000_000 + 2 * 3_600_000).toISOString() }],
+}
+const AGENTS = [
+  { id: 'a', type: 'builder', description: 'settings page', status: 'running' },
+  { id: 'b', type: 'finder', description: 'old search', status: 'completed' },
+]
+
 // Stands in for the engine beneath the mod, so session.start runs for real.
 const stubEngine = (on: Parameters<TestBody>[1], status: string, asked: string[] = []) => {
   on('clock.now', () => ({ value: 1_700_000_000_000 }))
@@ -51,6 +60,8 @@ const stubEngine = (on: Parameters<TestBody>[1], status: string, asked: string[]
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('theme.set', () => ({ value: { isDrawn: true as const, requestId: 'test' } }))
   on('session.cwd', () => ({ value: '/work' }))
+  on('session.usage', () => ({ value: USAGE }) as never)
+  on('agent.list', () => ({ value: AGENTS }) as never)
   on('fs.read', (_, e) => {
     asked.push(String(e.path))
     return { value: status }
@@ -74,9 +85,9 @@ test('the pane draws its tiles on every surface', async ($, on) => {
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect((await ui.find({ type: 'Text', text: /Mission Control/ }))?.text).toContain('Mission Control')
-    expect(await ui.find({ type: 'Text', text: /Quick actions/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /Review changes/ })).toBeDefined()
     expect(await ui.find({ type: 'Button', text: /Default/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Focus/ })).toBeUndefined()
+    for (const empty of [/My tasks/, /^Git/, /Recent files/]) expect(await ui.find({ type: 'Text', text: empty })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /Demo/ })).toBeDefined()
     await ui.unmount()
   }
@@ -156,5 +167,64 @@ test("a subagent's task list does not replace Claude's checklist", { timeoutMs: 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /Main step/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /Helper step/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test("the strip shares another mod's line, and stands alone without one", async ($, on) => {
+  on('ui.render', { component: 'AbovePromptList' }, ($, e) => {
+    const { Box } = $.ui.resolve(e)
+    return <Box key="stack" flexDirection="column">{e.props.rows.map(row => row.tree)}</Box>
+  })
+  const row = (plugin: string, text: string) => ({ plugin, tree: { type: 'Text', props: {}, children: [text] } })
+  const draw = async (rows: unknown[], surface = 'desktop') => {
+    const ui = await $.ui.mount({
+      plugin: 'nebula-hub', component: 'AbovePromptList', surface,
+      props: { rows, hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+    } as never)
+    const texts = (await ui.findAll({ type: 'Text' })).map(x => x.text)
+    const boxes = (await ui.findAll({ type: 'Box' })).length
+    await ui.unmount()
+    return { texts, boxes }
+  }
+  const hub = row('nebula-hub', 'hub')
+  const shared = await draw([hub, row('agent-monitor', 'agents')])
+  expect(shared.texts).toEqual(['agents', 'hub'])
+  expect(shared.boxes).toBe(3) // the shared line, its left side, the stack
+  expect((await draw([hub])).boxes).toBe(1)
+  expect((await draw([hub, row('agent-monitor', 'agents')], 'mobile')).boxes).toBe(1)
+})
+
+test('project rows are cleaned, and waiting ones come first', () => {
+  const rows = waitingFirst(parseProjects([
+    '## Active', '| Project | State | Next step | Blocker |', '|---|---|---|---|',
+    '| Game (`a/b`, GitHub `me/game`) | ok | Run `/context` **now** | None |',
+    '| Site | ok | [Ship](https://x.y) it | Your review |',
+  ].join('\n')))
+  expect(rows).toEqual([
+    { name: 'Site', next: 'Ship it', blocker: 'Your review' },
+    { name: 'Game', next: 'Run /context now', blocker: 'None' },
+  ])
+  expect(continueText(rows[0]!)).toBe('Continue Site. Next step: Ship it\nWaiting on: Your review')
+  expect(untilReset(null, 0)).toBe('')
+})
+
+test('Now shows live agents and limits; projects show three, then all; Continue fills the prompt', { timeoutMs: 30000 }, async ($, on) => {
+  const table = ['A', 'B', 'C', 'D'].map(n => `| ${n} | ok | Step ${n} | ${n === 'D' ? 'Review' : 'None'} |`).join('\n')
+  const fills: string[] = []
+  on('prompt.fill', (_, e) => (fills.push(e.text), { isFilled: true }) as never)
+  stubEngine(on, `## Active\n| Project | State | Next step | Blocker |\n|---|---|---|---|\n${table}\n`)
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const all = (await ui.findAll({ type: 'Text' })).map(x => x.text).join(' | ')
+  expect(all).toContain('settings page')
+  expect(all).not.toContain('old search')
+  expect(all).toContain('42%')
+  expect(all).toContain('80%')
+  expect(all).toContain('resets in 2h')
+  expect(all).not.toContain('Step C')
+  await ui.press({ key: 'proj-go-0' } as never)
+  expect(fills).toEqual(['Continue D. Next step: Step D\nWaiting on: Review'])
+  await ui.press({ key: 'proj-all' } as never)
+  expect(await ui.find({ type: 'Text', text: /Step C/ })).toBeDefined()
   await ui.unmount()
 })

@@ -18,6 +18,9 @@ export const dirName = (p: string): string => {
 
 export const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
+// Markdown marks removed: [text](link), **bold** and `code` become plain words.
+export const plain = (s: string): string => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, '').trim()
+
 // Reads the "## Active" table of PROJECT_STATUS.md: | Project | State | Next step | Blocker |
 export const parseProjects = (md: string): ProjectRow[] => {
   const start = md.indexOf('## Active')
@@ -33,13 +36,29 @@ export const parseProjects = (md: string): ProjectRow[] => {
     if (cells.length < 6 || cells[1] === 'Project' || /^-+$/.test(cells[1] ?? '')) {
       continue
     }
-    const name = (cells[1] ?? '').replace(/\s*\(`[^`]*`\)/g, '').replace(/`/g, '')
-    rows.push({ name, next: cells[3] ?? '', blocker: cells[4] ?? '' })
+    const name = plain((cells[1] ?? '').replace(/\s*\([^()]*`[^()]*\)/g, '')) // drop "(`folder/path`)"
+    rows.push({ name, next: plain(cells[3] ?? ''), blocker: plain(cells[4] ?? '') })
   }
   return rows
 }
 
 export const isBlocked = (blocker: string): boolean => !/^(none|-|—)?\.?$/i.test(blocker.trim().split(/[.;]/)[0] ?? '')
+
+// Rows that need the person come first; otherwise the file's own order stays.
+export const waitingFirst = (rows: ProjectRow[]): ProjectRow[] => [
+  ...rows.filter(r => isBlocked(r.blocker)),
+  ...rows.filter(r => !isBlocked(r.blocker)),
+]
+
+export const continueText = (r: ProjectRow): string =>
+  `Continue ${r.name}.${r.next === '' ? '' : ` Next step: ${r.next}`}${isBlocked(r.blocker) ? `\nWaiting on: ${r.blocker}` : ''}`
+
+export const untilReset = (resetsAt: string | null, now: number): string => {
+  const minutes = resetsAt === null ? NaN : Math.round((Date.parse(resetsAt) - now) / 60000)
+  if (!(minutes > 0)) return ''
+  if (minutes < 60) return `resets in ${minutes}m`
+  return minutes < 2880 ? `resets in ${Math.round(minutes / 60)}h` : `resets in ${Math.round(minutes / 1440)} days`
+}
 
 // Parses `git status --porcelain=v1 -b`.
 export const parseGit = (repo: string, out: string): GitInfo => {

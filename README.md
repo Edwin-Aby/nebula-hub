@@ -48,16 +48,17 @@ Each theme has its own palette (light and dark), message bubbles and background.
 ### 🛰️ Mission Control pane
 Opens beside the chat on start (or with `/hub`):
 
-- **Stats**: session time, prompts, tool calls, last turn time
-- **⚡ Quick actions**: Review changes · Explain code · What's left? · Write tests · Polish UI · Commit msg
-- **✅ Claude's checklist**: the task list Claude is working through, live, with progress
-- **📝 My tasks**: your own to-dos, kept across sessions. Tick, clear, or press **Do it** to hand one to Claude
-- **📋 Projects**: reads your status file and shows what's ready and what's waiting on you
-- **🌿 Git**: branch, ahead/behind and changes for the repo you last edited, with **Summarize diff** and **Commit**
-- **📁 Recent files**: files Claude edited; click to copy the path
+- **Now**: the current step, agents at work, chat fullness and plan limits with reset times. Meters turn amber at 75% and red at 90%
+- **Quick actions**: Review changes · Explain code · What's left · Write tests · Polish UI · Commit msg
+- **Projects**: reads your status file; the ones waiting on you come first, each with a **Continue** button
+- **My tasks**: your own to-dos, kept across sessions. Tick, clear, or press **Do it** to hand one to Claude
+- **Git**: branch and changes for the repo you last edited, with **Summarize diff** and **Commit**
+- **Recent files**: files Claude edited; click to copy the path
+
+My tasks, Git and Recent files stay hidden until they have something to show.
 
 ### More
-- **Stats band** above the message box, with Mission Control and Hide buttons
+- **Small strip** above the message box: session time and a Hub button. It shares a line with other mods' strips
 - **Right-click any selected text** → Explain this · Fix this · Turn into a task
 - **Long-turn alert**: a toast when Claude finishes a turn that took a minute or more
 
@@ -68,7 +69,8 @@ Opens beside the chat on start (or with `/hub`):
 ## Commands
 | Command | Does |
 |---|---|
-| `/hub` | Open Mission Control (and bring back a hidden band) |
+| `/hub` | Open Mission Control (and bring back a hidden strip) |
+| `/hub hide` | Hide the strip |
 | `/nebula [name]` | Switch theme: `default`, `nebula`, `sunset`, `ocean`, `matrix`. No name lists them |
 | `/task <text>` | Add a task to My tasks |
 

@@ -19,6 +19,9 @@ export type PlanItem = { content: string; status: PlanStatus }
 
 export type MyTask = { id: string; text: string; isDone: boolean }
 
+export type Helper = { id: string; type: string; task: string; isWaiting: boolean }
+export type Usage = { chat: number | null; limits: { kind: string; percent: number; resetsAt: string | null }[] }
+
 declare module 'claude-code' {
   interface PluginState {
     'nebula-hub': {
@@ -30,6 +33,9 @@ declare module 'claude-code' {
       projects: Shaped<ProjectRow[] | null>
       plan: Shaped<PlanItem[]>
       tasks: Shaped<MyTask[]>
+      helpers: Shaped<Helper[]>
+      usage: Shaped<Usage>
+      isAllProjects: boolean
     }
   }
 }

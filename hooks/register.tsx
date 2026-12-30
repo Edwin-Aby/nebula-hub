@@ -3,7 +3,7 @@ import type { EngineInterface, Register, SessionMeasureInput } from 'claude-code
 
 import type { Helper, MyTask, Stats, Usage } from '../types'
 import {
-  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
+  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, firstPoint, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
 } from './data'
 import { DEFAULT_THEME, lookFor, THEME_IDS, THEMES } from './themes'
 
@@ -373,7 +373,7 @@ export const register: Register = (on, options) => {
           <Box backgroundColor={levelColor(percent) ?? 'suggestion'} height={barH} width={`${Math.max(2, Math.min(100, Math.round(percent)))}%`} />
         </Box>
         <Box width={4} flexShrink={0} justifyContent="flex-end"><Text size="caption" color={levelColor(percent)}>{Math.round(percent)}%</Text></Box>
-        <Box width={8} flexShrink={0}><Text size="caption" dimColor>{note}</Text></Box>
+        <Box width={8} flexShrink={0} justifyContent="flex-end"><Text size="caption" dimColor>{note}</Text></Box>
       </Box>
     )
 
@@ -424,7 +424,7 @@ export const register: Register = (on, options) => {
                 <Box key={`proj-${i}`} flexDirection="row" gap="sm" alignItems="center">
                   <Box flexDirection="column" flexGrow={1} flexShrink={1}>
                     <Text weight="medium" wrap="truncate-end">{r.name}{isWaiting && <Text color="warning"> ●</Text>}</Text>
-                    <Text size="caption" dimColor maxLines={2}>{clip(isWaiting ? `Waiting: ${r.blocker}` : `Next: ${r.next}`, 110)}</Text>
+                    <Text size="caption" dimColor maxLines={2}>{clip(isWaiting ? `Waiting: ${firstPoint(r.blocker)}` : `Next: ${firstPoint(r.next)}`, 110)}</Text>
                   </Box>
                   <Button key={`proj-go-${i}`} plain label="Continue" onPress={() => $.prompt.fill({ text: continueText(r) })} />
                 </Box>

@@ -44,6 +44,9 @@ export const parseProjects = (md: string): ProjectRow[] => {
 
 export const isBlocked = (blocker: string): boolean => !/^(none|-|—)?\.?$/i.test(blocker.trim().split(/[.;]/)[0] ?? '')
 
+// The first point of a long note: up to a bracket or the end of a clause.
+export const firstPoint = (s: string): string => s.split(/\s\(|[.;:]\s/)[0]?.trim() || s
+
 // Rows that need the person come first; otherwise the file's own order stays.
 export const waitingFirst = (rows: ProjectRow[]): ProjectRow[] => [
   ...rows.filter(r => isBlocked(r.blocker)),

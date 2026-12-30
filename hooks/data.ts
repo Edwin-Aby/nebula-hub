@@ -56,8 +56,8 @@ export const continueText = (r: ProjectRow): string =>
 export const untilReset = (resetsAt: string | null, now: number): string => {
   const minutes = resetsAt === null ? NaN : Math.round((Date.parse(resetsAt) - now) / 60000)
   if (!(minutes > 0)) return ''
-  if (minutes < 60) return `resets in ${minutes}m`
-  return minutes < 2880 ? `resets in ${Math.round(minutes / 60)}h` : `resets in ${Math.round(minutes / 1440)} days`
+  if (minutes < 60) return `resets ${minutes}m`
+  return minutes < 2880 ? `resets ${Math.round(minutes / 60)}h` : `resets ${Math.round(minutes / 1440)}d`
 }
 
 // Parses `git status --porcelain=v1 -b`.
@@ -80,6 +80,10 @@ export const parseGit = (repo: string, out: string): GitInfo => {
   }
   return { kind: 'repo', repo, branch, ahead, behind, staged, changed, untracked }
 }
+
+// The last step stays in progress until the turn ends well; then the list is done.
+export const finishPlan = (plan: PlanItem[]): PlanItem[] =>
+  plan.some(it => it.status === 'pending') ? plan : plan.map(it => ({ ...it, status: 'completed' }))
 
 // Claude's task list: TodoWrite (`todos`) or the desktop app's update_plan (`items`, `advance`, `done`, `start`).
 export const nextPlan = (plan: PlanItem[], input: Record<string, unknown>): PlanItem[] => {

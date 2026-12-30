@@ -48,8 +48,8 @@ Each theme has its own palette (light and dark), message bubbles and background.
 ### 🛰️ Mission Control pane
 Opens beside the chat on start (or with `/hub`):
 
-- **Now**: the current step, agents at work, chat fullness and plan limits with reset times. Meters turn amber at 75% and red at 90%
-- **Quick actions**: Review changes · Explain code · What's left · Write tests · Polish UI · Commit msg
+- **At the top**: the current step, agents at work, chat fullness and plan limits with reset times. Meters turn amber at 75% and red at 90%
+- **Quick actions**: Review · Explain · What's left · Test · Polish · Commit note
 - **Projects**: reads your status file; the ones waiting on you come first, each with a **Continue** button
 - **My tasks**: your own to-dos, kept across sessions. Tick, clear, or press **Do it** to hand one to Claude
 - **Git**: branch and changes for the repo you last edited, with **Summarize diff** and **Commit**

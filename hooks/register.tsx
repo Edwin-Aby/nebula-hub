@@ -3,7 +3,7 @@ import type { EngineInterface, Register, SessionMeasureInput } from 'claude-code
 
 import type { Helper, MyTask, Stats, Usage } from '../types'
 import {
-  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
+  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
 } from './data'
 import { DEFAULT_THEME, lookFor, THEME_IDS, THEMES } from './themes'
 
@@ -31,17 +31,17 @@ const GIT_TIMEOUT_MS = 5000
 const TOP_PROJECTS = 3
 const WARN_AT = 75
 const ALERT_AT = 90
-const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour limit', seven_day: 'Weekly limit' }
+const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Week' }
 
 const levelColor = (percent: number) => (percent >= ALERT_AT ? 'error' : percent >= WARN_AT ? 'warning' : undefined)
 
 const QUICK: { key: string; label: string; text: string }[] = [
-  { key: 'q-review', label: 'Review changes', text: 'Review the changes I made in this session for bugs and edge cases.' },
-  { key: 'q-explain', label: 'Explain code', text: 'Explain how this works, simply: ' },
+  { key: 'q-review', label: 'Review', text: 'Review the changes I made in this session for bugs and edge cases.' },
+  { key: 'q-explain', label: 'Explain', text: 'Explain how this works, simply: ' },
   { key: 'q-left', label: "What's left", text: "What's left on this project, and what should I do first?" },
-  { key: 'q-tests', label: 'Write tests', text: 'Write tests for the code we just changed and run them.' },
-  { key: 'q-polish', label: 'Polish UI', text: 'Look at the UI we built, list its concrete visual flaws, then fix them.' },
-  { key: 'q-commit', label: 'Commit msg', text: 'Draft a clear commit message for the current changes.' },
+  { key: 'q-tests', label: 'Test', text: 'Write tests for the code we just changed and run them.' },
+  { key: 'q-polish', label: 'Polish', text: 'Look at the UI we built, list its concrete visual flaws, then fix them.' },
+  { key: 'q-commit', label: 'Commit note', text: 'Draft a clear commit message for the current changes.' },
 ]
 
 // Theme picker: Claude's own look first, then the mod's looks.
@@ -212,6 +212,7 @@ export const register: Register = (on, options) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    void refreshProjects($) // other chats edit the status file too
     await update($, stats, s => ({ ...s, prompts: s.prompts + 1 }))
     return next(e)
   })
@@ -255,6 +256,7 @@ export const register: Register = (on, options) => {
       return done
     }
     void refreshHelpers($)
+    if (e.reason === 'answer' && !e.isAborted) await update($, plan, finishPlan)
     const at = await $.clock.now()
     const s = await read($, stats)
     const sec = s.turnStartedAt > 0 ? Math.round((at - s.turnStartedAt) / 1000) : null
@@ -312,11 +314,11 @@ export const register: Register = (on, options) => {
     const others = e.props.rows.filter(row => row.plugin !== 'nebula-hub')
     const isWide = e.surface === 'desktop' || e.surface === 'vscode'
     if (e.props.hasSurvey || own === undefined || others.length === 0 || !isWide) return next(e)
-    const { Box } = $.ui.resolve(e)
+    const { Box, Button } = $.ui.resolve(e)
     return (
       <Box gap="sm" alignItems="center">
         <Box flexGrow={1} flexShrink={1} flexDirection="column">{await next({ ...e, props: { ...e.props, rows: others } })}</Box>
-        {own.tree}
+        <Button key="band-hub" plain dimColor label="✦ Hub" onPress={() => $.ui.open({ id: PANE, title: PANE_TITLE })} />
       </Box>
     )
   })
@@ -362,20 +364,16 @@ export const register: Register = (on, options) => {
         {right}
       </Box>
     )
-    const bar = (percent: number) => (
-      <Box backgroundColor={isTerm ? 'userMessageBackground' : 'promptBorder'} height={barH} width="100%">
-        <Box backgroundColor={levelColor(percent) ?? 'claude'} height={barH} width={`${Math.max(2, Math.min(100, Math.round(percent)))}%`} />
-      </Box>
-    )
+    // One line each, with fixed side columns, so the bars line up and compare at a glance.
+    // Calm colour until a limit is close: orange here would read as a warning.
     const meter = (key: string, label: string, percent: number, note: string) => (
-      <Box key={key} flexDirection="column" flexGrow={1} minWidth={12} gap="xs">
-        <Box flexDirection="row" gap="xs">
-          <Text size="caption" dimColor>{label}</Text>
-          <Box flexGrow={1} />
-          <Text size="caption" color={levelColor(percent)}>{Math.round(percent)}%</Text>
+      <Box key={key} flexDirection="row" gap="sm" alignItems="center">
+        <Box width={7} flexShrink={0}><Text size="caption" dimColor>{label}</Text></Box>
+        <Box flexGrow={1} flexShrink={1} backgroundColor={isTerm ? 'userMessageBackground' : 'promptBorder'} height={barH}>
+          <Box backgroundColor={levelColor(percent) ?? 'suggestion'} height={barH} width={`${Math.max(2, Math.min(100, Math.round(percent)))}%`} />
         </Box>
-        {bar(percent)}
-        {note !== '' && <Text size="caption" dimColor>{note}</Text>}
+        <Box width={5} flexShrink={0} justifyContent="flex-end"><Text size="caption" color={levelColor(percent)}>{Math.round(percent)}%</Text></Box>
+        <Box width={11} flexShrink={0}><Text size="caption" dimColor>{note}</Text></Box>
       </Box>
     )
 
@@ -387,25 +385,23 @@ export const register: Register = (on, options) => {
 
     return (
       <Box flexDirection="column" gap="lg">
-        <Text size="heading" weight="semibold" color="claude">✦ Mission Control</Text>
-
-        <Box borderStyle="round" borderColor="promptBorder" padding="md" gap="sm" flexDirection="column">
-          {header('Now', <Text size="caption" dimColor>
-            {fmtDuration(t - s.startedAt)}{s.lastTurnSec === null ? '' : ` · last turn ${fmtSeconds(s.lastTurnSec)}`}
-          </Text>)}
+        <Box flexDirection="column" gap="sm">
+          <Box flexDirection="row" alignItems="center">
+            <Text size="heading" weight="semibold" color="claude">✦ Mission Control</Text>
+            <Box flexGrow={1} />
+            <Text size="caption" dimColor>
+              {fmtDuration(t - s.startedAt)}{s.lastTurnSec === null ? '' : ` · last turn ${fmtSeconds(s.lastTurnSec)}`}
+            </Text>
+          </Box>
           {step !== undefined && <Text>{doneSteps + 1}/{steps.length} · {clip(step.content, 90)}</Text>}
-          {step === undefined && <Text dimColor>{steps.length > 0 ? `✓ All ${steps.length} steps done` : 'No checklist yet'}</Text>}
+          {step === undefined && steps.length > 0 && <Text dimColor>✓ All {steps.length} steps done</Text>}
           {live.map(a => (
             <Text key={`agent-${a.id}`} size="footnote" wrap="truncate-end">
               <Text color={a.isWaiting ? 'warning' : 'success'}>●</Text> {a.type}{a.isWaiting ? ' (waiting)' : ''} <Text dimColor>{a.task}</Text>
             </Text>
           ))}
-          {(chat !== null || limits.length > 0) && (
-            <Box flexDirection="row" flexWrap="wrap" gap="md">
-              {chat !== null && meter('chat', 'Chat', chat, chat >= WARN_AT ? 'start a new chat soon' : '')}
-              {limits.map(l => meter(l.kind, LIMIT_NAMES[l.kind] ?? l.kind, l.percent, untilReset(l.resetsAt, t)))}
-            </Box>
-          )}
+          {chat !== null && meter('chat', 'Chat', chat, chat >= WARN_AT ? 'nearly full' : '')}
+          {limits.map(l => meter(l.kind, LIMIT_NAMES[l.kind] ?? l.kind, l.percent, untilReset(l.resetsAt, t)))}
         </Box>
 
         <Box flexDirection="row" flexWrap="wrap" gap="xs">
@@ -415,25 +411,22 @@ export const register: Register = (on, options) => {
         {rows.length > 0 && (
           <Box flexDirection="column" gap="sm">
             {header(waiting > 0 ? `Projects · ${waiting} waiting on you` : 'Projects',
-              <Button key="proj-refresh" plain dimColor label="Refresh" onPress={() => refreshProjects($)} />)}
+              rows.length > TOP_PROJECTS
+                ? <Button key="proj-all" plain dimColor label={isAll ? 'Show fewer' : `Show all ${rows.length}`}
+                    onPress={() => update($, isAllProjects, x => !x)} />
+                : undefined)}
             {shown.map((r, i) => {
               const isWaiting = isBlocked(r.blocker)
               return (
                 <Box key={`proj-${i}`} flexDirection="row" gap="sm" alignItems="center">
                   <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                    <Text size="footnote" weight="medium">{clip(r.name, 60)}</Text>
-                    <Text size="caption" color={isWaiting ? 'warning' : undefined} dimColor={!isWaiting}>
-                      {clip(isWaiting ? `Waiting: ${r.blocker}` : `Next: ${r.next}`, 90)}
-                    </Text>
+                    <Text weight="medium" wrap="truncate-end">{isWaiting && <Text color="warning">● </Text>}{r.name}</Text>
+                    <Text size="caption" dimColor wrap="truncate-end">{isWaiting ? `Waiting: ${r.blocker}` : `Next: ${r.next}`}</Text>
                   </Box>
-                  <Button key={`proj-go-${i}`} label="Continue" onPress={() => $.prompt.fill({ text: continueText(r) })} />
+                  <Button key={`proj-go-${i}`} plain label="Continue" onPress={() => $.prompt.fill({ text: continueText(r) })} />
                 </Box>
               )
             })}
-            {rows.length > TOP_PROJECTS && (
-              <Button key="proj-all" plain dimColor label={isAll ? 'Show fewer' : `Show all ${rows.length}`}
-                onPress={() => update($, isAllProjects, x => !x)} />
-            )}
           </Box>
         )}
 

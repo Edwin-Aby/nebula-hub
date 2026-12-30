@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { continueText, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
+import { continueText, finishPlan, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
 
 describe('parsers', () => {
   test('reads the Active table of PROJECT_STATUS.md', async () => {
@@ -85,7 +85,7 @@ test('the pane draws its tiles on every surface', async ($, on) => {
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
     expect((await ui.find({ type: 'Text', text: /Mission Control/ }))?.text).toContain('Mission Control')
-    expect(await ui.find({ type: 'Button', text: /Review changes/ })).toBeDefined()
+    expect(await ui.find({ type: 'Button', text: /^Review$/ })).toBeDefined()
     expect(await ui.find({ type: 'Button', text: /Default/ })).toBeDefined()
     for (const empty of [/My tasks/, /^Git/, /Recent files/]) expect(await ui.find({ type: 'Text', text: empty })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /Demo/ })).toBeDefined()
@@ -183,15 +183,23 @@ test("the strip shares another mod's line, and stands alone without one", async 
     } as never)
     const texts = (await ui.findAll({ type: 'Text' })).map(x => x.text)
     const boxes = (await ui.findAll({ type: 'Box' })).length
+    const hubs = (await ui.findAll({ type: 'Button', text: /Hub/ })).length
     await ui.unmount()
-    return { texts, boxes }
+    return { texts, boxes, hubs }
   }
   const hub = row('nebula-hub', 'hub')
   const shared = await draw([hub, row('agent-monitor', 'agents')])
-  expect(shared.texts).toEqual(['agents', 'hub'])
+  expect(shared.texts).toEqual(['agents']) // its own row is left out: a Hub button takes its place
   expect(shared.boxes).toBe(3) // the shared line, its left side, the stack
+  expect(shared.hubs).toBe(1)
   expect((await draw([hub])).boxes).toBe(1)
   expect((await draw([hub, row('agent-monitor', 'agents')], 'mobile')).boxes).toBe(1)
+})
+
+test('a finished turn completes the last step, but not a list with steps still to do', () => {
+  expect(finishPlan([{ content: 'a', status: 'completed' }, { content: 'b', status: 'in_progress' }]).map(x => x.status)).toEqual(['completed', 'completed'])
+  const open = [{ content: 'a', status: 'in_progress' as const }, { content: 'b', status: 'pending' as const }]
+  expect(finishPlan(open)).toEqual(open)
 })
 
 test('project rows are cleaned, and waiting ones come first', () => {
@@ -220,7 +228,7 @@ test('Now shows live agents and limits; projects show three, then all; Continue 
   expect(all).not.toContain('old search')
   expect(all).toContain('42%')
   expect(all).toContain('80%')
-  expect(all).toContain('resets in 2h')
+  expect(all).toContain('resets 2h')
   expect(all).not.toContain('Step C')
   await ui.press({ key: 'proj-go-0' } as never)
   expect(fills).toEqual(['Continue D. Next step: Step D\nWaiting on: Review'])

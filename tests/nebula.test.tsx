@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { continueText, finishPlan, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
+import { continueText, finishPlan, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
 
 describe('parsers', () => {
   test('reads the Active table of PROJECT_STATUS.md', async () => {
@@ -229,6 +229,7 @@ test('Now shows live agents and limits; projects show three, then all; Continue 
   expect(all).toContain('42%')
   expect(all).toContain('80%')
   expect(all).toContain('resets 2h')
+  expect(all).toContain('At this pace, the 5-hour limit runs out in about 45m, 1h before it resets')
   expect(all).not.toContain('Step C')
   await ui.press({ key: 'proj-go-0' } as never)
   expect(fills).toEqual(['Continue D. Next step: Step D\nWaiting on: Review'])
@@ -247,4 +248,17 @@ test('the panel says all steps are done once the turn ends well', { timeoutMs: 3
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /All steps done/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('the forecast speaks only when a limit would run out before its reset', () => {
+  const HOUR = 3_600_000
+  const inHours = (h: number) => new Date(h * HOUR).toISOString()
+  // Weekly, 3 days in: 60% used runs out in 2 days, 2 days early; 37% lasts the week.
+  expect(forecast('seven_day', 60, inHours(96), 0)).toBe('At this pace, the weekly limit runs out in about 2 days, 2 days before it resets')
+  expect(forecast('seven_day', 37, inHours(96), 0)).toBe('')
+  expect(forecast('five_hour', 20, inHours(4.8), 0)).toBe('') // too early to judge
+  expect(forecast('five_hour', 100, inHours(2), 0)).toBe('') // already out
+  expect(forecast('five_hour', 0, inHours(2), 0)).toBe('')
+  expect(forecast('five_hour', 80, null, 0)).toBe('')
+  expect(forecast('other', 80, inHours(2), 0)).toBe('')
 })

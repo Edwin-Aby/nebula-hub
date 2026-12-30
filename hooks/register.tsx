@@ -3,7 +3,7 @@ import type { EngineInterface, Register, SessionMeasureInput } from 'claude-code
 
 import type { Helper, MyTask, Stats, Usage } from '../types'
 import {
-  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
+  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
 } from './data'
 import { DEFAULT_THEME, lookFor, THEME_IDS, THEMES } from './themes'
 
@@ -402,6 +402,9 @@ export const register: Register = (on, options) => {
           ))}
           {chat !== null && meter('chat', 'Chat', chat, chat >= WARN_AT ? 'nearly full' : '')}
           {limits.map(l => meter(l.kind, LIMIT_NAMES[l.kind] ?? l.kind, l.percent, untilReset(l.resetsAt, t)))}
+          {limits.map(l => ({ kind: l.kind, text: forecast(l.kind, l.percent, l.resetsAt, t) })).filter(x => x.text !== '').map(x => (
+            <Text key={`pace-${x.kind}`} size="caption" color="warning">{x.text}</Text>
+          ))}
         </Box>
 
         <Box flexDirection="row" flexWrap="wrap" gap="xs">

@@ -60,6 +60,31 @@ export const untilReset = (resetsAt: string | null, now: number): string => {
   return minutes < 2880 ? `resets ${Math.round(minutes / 60)}h` : `resets ${Math.round(minutes / 1440)}d`
 }
 
+const HOUR = 3_600_000
+const LIMIT_WINDOWS: Record<string, { ms: number; name: string }> = {
+  five_hour: { ms: 5 * HOUR, name: '5-hour' },
+  seven_day: { ms: 168 * HOUR, name: 'weekly' },
+}
+const MIN_ELAPSED = 0.1 // before a tenth of the window has passed, the pace is a guess
+
+const about = (ms: number): string => {
+  const minutes = Math.max(1, Math.round(ms / 60000))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)} days`
+}
+
+// Average pace since the window opened, carried forward. Empty unless it runs out before the reset.
+export const forecast = (kind: string, percent: number, resetsAt: string | null, now: number): string => {
+  const span = LIMIT_WINDOWS[kind]
+  const left = resetsAt === null ? NaN : Date.parse(resetsAt) - now
+  if (span === undefined || !(left > 0) || percent <= 0 || percent >= 100) return ''
+  const elapsed = span.ms - left
+  if (elapsed < span.ms * MIN_ELAPSED) return ''
+  const untilFull = ((100 - percent) * elapsed) / percent
+  return untilFull < left ? `At this pace, the ${span.name} limit runs out in about ${about(untilFull)}, ${about(left - untilFull)} before it resets` : ''
+}
+
 // Parses `git status --porcelain=v1 -b`.
 export const parseGit = (repo: string, out: string): GitInfo => {
   const lines = out.split('\n').filter(l => l.length > 0)

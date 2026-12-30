@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
-import { continueText, finishPlan, firstPoint, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
+import { continueText, finishPlan, firstPoint, forecast, isBlocked, limitName, nextPlan, parseGit, parseProjects, untilReset, waitingFirst } from '../hooks/data'
 
 describe('parsers', () => {
   test('reads the Active table of PROJECT_STATUS.md', async () => {
@@ -214,6 +214,7 @@ test('project rows are cleaned, and waiting ones come first', () => {
   ])
   expect(continueText(rows[0]!)).toBe('Continue Site. Next step: Ship it\nWaiting on: Your review')
   expect(untilReset(null, 0)).toBe('')
+  expect(['five_hour', 'seven_day', 'seven_day_opus'].map(limitName)).toEqual(['5-hour', 'Week', 'Opus'])
   expect(firstPoint('Visiting sites needs a yes first (unsafe sites see the address)')).toBe('Visiting sites needs a yes first')
   expect(firstPoint('Drive 135.0.1 installed to read accounts: two left')).toBe('Drive 135.0.1 installed to read accounts')
   expect(firstPoint('(optional) review')).toBe('(optional) review')

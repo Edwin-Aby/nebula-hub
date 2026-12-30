@@ -3,7 +3,7 @@ import type { EngineInterface, Register, SessionMeasureInput } from 'claude-code
 
 import type { Helper, MyTask, Stats, Usage } from '../types'
 import {
-  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, firstPoint, forecast, isBlocked, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
+  baseName, clip, continueText, dirName, fmtDuration, fmtSeconds, finishPlan, firstPoint, forecast, isBlocked, limitName, nextPlan, parseGit, parseProjects, untilReset, waitingFirst,
 } from './data'
 import { DEFAULT_THEME, lookFor, THEME_IDS, THEMES } from './themes'
 
@@ -31,7 +31,6 @@ const GIT_TIMEOUT_MS = 5000
 const TOP_PROJECTS = 3
 const WARN_AT = 75
 const ALERT_AT = 90
-const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Week' }
 
 const levelColor = (percent: number) => (percent >= ALERT_AT ? 'error' : percent >= WARN_AT ? 'warning' : undefined)
 
@@ -401,7 +400,7 @@ export const register: Register = (on, options) => {
             </Text>
           ))}
           {chat !== null && meter('chat', 'Chat', chat, chat >= WARN_AT ? 'nearly full' : '')}
-          {limits.map(l => meter(l.kind, LIMIT_NAMES[l.kind] ?? l.kind, l.percent, untilReset(l.resetsAt, t)))}
+          {limits.map(l => meter(l.kind, limitName(l.kind), l.percent, untilReset(l.resetsAt, t)))}
           {limits.map(l => ({ kind: l.kind, text: forecast(l.kind, l.percent, l.resetsAt, t) })).filter(x => x.text !== '').map(x => (
             <Text key={`pace-${x.kind}`} size="caption" color="warning">{x.text}</Text>
           ))}

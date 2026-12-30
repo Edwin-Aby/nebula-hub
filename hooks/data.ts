@@ -63,6 +63,14 @@ export const untilReset = (resetsAt: string | null, now: number): string => {
   return minutes < 2880 ? `resets ${Math.round(minutes / 60)}h` : `resets ${Math.round(minutes / 1440)}d`
 }
 
+const LIMIT_NAMES: Record<string, string> = { five_hour: '5-hour', seven_day: 'Week' }
+
+// A limit this mod doesn't know shows its last word: "seven_day_opus" is "Opus".
+export const limitName = (kind: string): string => {
+  const word = kind.split('_').pop() ?? kind
+  return LIMIT_NAMES[kind] ?? clip(`${word.charAt(0).toUpperCase()}${word.slice(1)}`, 7)
+}
+
 const HOUR = 3_600_000
 const LIMIT_WINDOWS: Record<string, { ms: number; name: string }> = {
   five_hour: { ms: 5 * HOUR, name: '5-hour' },

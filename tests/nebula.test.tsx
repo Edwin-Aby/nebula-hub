@@ -236,3 +236,15 @@ test('Now shows live agents and limits; projects show three, then all; Continue 
   expect(await ui.find({ type: 'Text', text: /Step C/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('the panel says all steps are done once the turn ends well', { timeoutMs: 30000 }, async ($, on) => {
+  mock.clock(on, { now: 1_700_000_000_000 })
+  stubWithoutClock(on)
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  const callTool = $.tool.call as unknown as (input: Record<string, unknown>) => Promise<unknown>
+  await callTool({ tool: 'TodoWrite', todos: [{ content: 'Only step', status: 'in_progress' }] })
+  await ($ as any).turn.complete({ turnId: 't1', answer: '', durationMs: 1, reason: 'answer', isAborted: false })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /All steps done/ })).toBeDefined()
+  await ui.unmount()
+})

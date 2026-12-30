@@ -368,12 +368,12 @@ export const register: Register = (on, options) => {
     // Calm colour until a limit is close: orange here would read as a warning.
     const meter = (key: string, label: string, percent: number, note: string) => (
       <Box key={key} flexDirection="row" gap="sm" alignItems="center">
-        <Box width={7} flexShrink={0}><Text size="caption" dimColor>{label}</Text></Box>
+        <Box width={5} flexShrink={0}><Text size="caption" dimColor>{label}</Text></Box>
         <Box flexGrow={1} flexShrink={1} backgroundColor={isTerm ? 'userMessageBackground' : 'promptBorder'} height={barH}>
           <Box backgroundColor={levelColor(percent) ?? 'suggestion'} height={barH} width={`${Math.max(2, Math.min(100, Math.round(percent)))}%`} />
         </Box>
-        <Box width={5} flexShrink={0} justifyContent="flex-end"><Text size="caption" color={levelColor(percent)}>{Math.round(percent)}%</Text></Box>
-        <Box width={11} flexShrink={0}><Text size="caption" dimColor>{note}</Text></Box>
+        <Box width={4} flexShrink={0} justifyContent="flex-end"><Text size="caption" color={levelColor(percent)}>{Math.round(percent)}%</Text></Box>
+        <Box width={8} flexShrink={0}><Text size="caption" dimColor>{note}</Text></Box>
       </Box>
     )
 
@@ -394,7 +394,7 @@ export const register: Register = (on, options) => {
             </Text>
           </Box>
           {step !== undefined && <Text>{doneSteps + 1}/{steps.length} · {clip(step.content, 90)}</Text>}
-          {step === undefined && steps.length > 0 && <Text dimColor>✓ All {steps.length} steps done</Text>}
+          {step === undefined && steps.length > 0 && <Text dimColor>✓ All steps done</Text>}
           {live.map(a => (
             <Text key={`agent-${a.id}`} size="footnote" wrap="truncate-end">
               <Text color={a.isWaiting ? 'warning' : 'success'}>●</Text> {a.type}{a.isWaiting ? ' (waiting)' : ''} <Text dimColor>{a.task}</Text>
@@ -420,8 +420,8 @@ export const register: Register = (on, options) => {
               return (
                 <Box key={`proj-${i}`} flexDirection="row" gap="sm" alignItems="center">
                   <Box flexDirection="column" flexGrow={1} flexShrink={1}>
-                    <Text weight="medium" wrap="truncate-end">{isWaiting && <Text color="warning">● </Text>}{r.name}</Text>
-                    <Text size="caption" dimColor wrap="truncate-end">{isWaiting ? `Waiting: ${r.blocker}` : `Next: ${r.next}`}</Text>
+                    <Text weight="medium" wrap="truncate-end">{r.name}{isWaiting && <Text color="warning"> ●</Text>}</Text>
+                    <Text size="caption" dimColor maxLines={2}>{clip(isWaiting ? `Waiting: ${r.blocker}` : `Next: ${r.next}`, 110)}</Text>
                   </Box>
                   <Button key={`proj-go-${i}`} plain label="Continue" onPress={() => $.prompt.fill({ text: continueText(r) })} />
                 </Box>
@@ -484,7 +484,7 @@ export const register: Register = (on, options) => {
 
         <Box flexDirection="column" gap="xs">
           <Text size="caption" dimColor>Theme</Text>
-          <Box flexDirection="row" flexWrap="wrap" gap="xs">
+          <Box flexDirection="row" flexWrap="wrap">
             {CHOICES.map(c => (
               <Button key={`theme-${c.id}`} {...(c.id === id ? {} : { plain: true, dimColor: true })} label={c.label}
                 onPress={() => applyTheme($, c.id)} />
